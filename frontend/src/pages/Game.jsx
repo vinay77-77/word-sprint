@@ -1,7 +1,9 @@
 import GameBoard from "../components/GameBoard";
+import Keyboard from "../components/Keyboard";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { getFeedback } from "../feedback";
+
 
 function createEmptyBoard() {
     return Array(6)
@@ -31,6 +33,7 @@ export default function Game() {
     const [error, setError] = useState("");
     const username = localStorage.getItem("username") || "Player";
     const [targetWord, setTargetWord] = useState("");
+    const [keyboardColors, setKeyboardColors] = useState({});
 
 
 
@@ -77,6 +80,31 @@ export default function Game() {
    }
 
     const feedback = getFeedback(guess, targetWord);
+
+   setKeyboardColors((previousColors) => {
+    const updatedColors = { ...previousColors };
+
+    const priority = {
+        gray: 1,
+        yellow: 2,
+        green: 3,
+    };
+
+    guess.split("").forEach((letter, index) => {
+        const newColor = feedback[index];
+        const oldColor = updatedColors[letter];
+
+        if (
+            !oldColor ||
+            priority[newColor] > priority[oldColor]
+        ) {
+            updatedColors[letter] = newColor;
+        }
+    });
+
+    return updatedColors;
+    });
+
     const newColors = colors.map(row => [...row]);
     newColors[currentRow] = feedback;
 
@@ -202,7 +230,7 @@ async function restartGame() {
     function resetBoard() {
     setBoard(createEmptyBoard());
     setColors(createEmptyColors());
-
+    setKeyboardColors({});
     setCurrentRow(0);
     setCurrentColumn(0);
 }
@@ -248,42 +276,42 @@ const formattedTime =
  }
 
     return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-8 relative">
-        <Link
+    <div className="min-h-screen bg-slate-50 px-3 py-4 sm:px-6 sm:py-8 flex flex-col items-center gap-4 sm:gap-6 relative"> 
+    <Link
     to="/"
-    className="absolute left-6 top-6 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+    className="static self-start rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 sm:absolute sm:left-6 sm:top-6"
     >
     ← Home
     </Link>
 
         <div className="text-center">
-    <h1 className="text-5xl font-extrabold tracking-tight text-gray-900">
+    <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
         Word Sprint
     </h1>
 
-    <p className="mt-2 text-gray-500">
+    <p className="mt-1 text-sm text-gray-500 sm:mt-2 sm:text-base">
         Solve as many words as you can before time runs out.
     </p>
 </div>
 
- <div className="flex gap-6">
+ <div className="flex gap-3 sm:gap-6">
 
-    <div className="w-36 rounded-xl border border-gray-200 bg-white shadow-sm p-4 text-center">
+    <div className="w-32 rounded-xl border border-gray-200 bg-white shadow-sm p-3 text-center sm:w-36 sm:p-4">
         <p className="text-xs uppercase tracking-wide text-gray-500">
             Time
         </p>
 
-        <p className="mt-1 text-3xl font-bold">
+        <p className="mt-1 text-2xl font-bold sm:text-3xl">
             {formattedTime}
         </p>
     </div>
 
-    <div className="w-36 rounded-xl border border-gray-200 bg-white shadow-sm p-4 text-center">
+    <div className="w-32 rounded-xl border border-gray-200 bg-white shadow-sm p-3 text-center sm:w-36 sm:p-4">
         <p className="text-xs uppercase tracking-wide text-gray-500">
             Score
         </p>
 
-        <p className="mt-1 text-3xl font-bold">
+        <p className="mt-1 text-2xl font-bold sm:text-3xl">
             {score}
         </p>
     </div>
@@ -336,12 +364,15 @@ const formattedTime =
 
 </div>
     ) : (
-        <GameBoard
-            board={board}
-            colors={colors}
+    <>
+        <GameBoard board={board} colors={colors} />
+
+        <Keyboard
+            onKeyPress={(key) => handleKeyDown({ key })}
+            keyboardColors={keyboardColors}
         />
-    )
-}
+    </>
+)}
     </div>
 );
 }

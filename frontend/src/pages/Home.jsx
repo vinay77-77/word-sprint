@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 export default function Home() {
     const [username, setUsername] = useState("");
@@ -12,40 +11,48 @@ export default function Home() {
             return;
         }
 
-       localStorage.setItem("username", username);
-       navigate("/game");
+        localStorage.setItem("username", username.trim());
+        navigate("/game");
     }
 
     return (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-6">
-            <h1 className="text-5xl font-bold">Word Sprint</h1>
+        <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
+            <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-6 text-center">
+                <div>
+                    <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+                        Word Sprint
+                    </h1>
 
-            <p className="text-gray-600">
-                Solve as many 5-letter words as possible in 3 minutes.
-            </p>
+                    <p className="mt-3 max-w-md text-sm leading-6 text-gray-600 sm:text-base">
+                        Solve as many 5-letter words as possible in 3 minutes.
+                    </p>
+                </div>
 
-            <input
-                type="text"
-                placeholder="Enter your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="border rounded px-4 py-2 w-72"
-            />
+                <div className="flex w-full max-w-xs flex-col items-center gap-4">
+                    <input
+                        type="text"
+                        placeholder="Enter your username"
+                        value={username}
+                        maxLength={50}
+                        onChange={(e) => setUsername(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-center outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
 
-            <button
-                onClick={handleStartGame}
-                className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
-            >
-                Start Game
-            </button>
-            
-            <Link
-        to="/leaderboard"
-        className="inline-block rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white transition hover:bg-blue-700"
-        >
-        View Leaderboard
-        </Link>
-        
-        </div>
+                    <button
+                        onClick={handleStartGame}
+                        className="w-full rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition hover:bg-blue-700 active:scale-[0.98]"
+                    >
+                        Start Game
+                    </button>
+
+                    <Link
+                        to="/leaderboard"
+                        className="w-full rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98]"
+                    >
+                        View Leaderboard
+                    </Link>
+                </div>
+            </div>
+        </main>
     );
 }
