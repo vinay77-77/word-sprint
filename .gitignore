@@ -1,14 +1,15 @@
 # Python
 venv/
 __pycache__/
-*.pyc
+*.py[cod]
 
 # Node
 node_modules/
 
-# Env
+# Environment variables
 .env
 .env.*
+!.env.example
 
 # Build
 dist/
