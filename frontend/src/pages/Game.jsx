@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { getFeedback } from "../feedback";
 
-
 function createEmptyBoard() {
     return Array(6)
         .fill(null)
@@ -17,14 +16,11 @@ function createEmptyColors() {
         .map(() => Array(5).fill(""));
 }
 
-
 export default function Game() {
     const GAME_TIME = 180;
 
     const [board, setBoard] = useState(createEmptyBoard());
-
     const [colors, setColors] = useState(createEmptyColors());
-
     const [currentColumn, setCurrentColumn] = useState(0);
     const [currentRow, setCurrentRow] = useState(0);
     const [score, setScore] = useState(0);
@@ -35,344 +31,335 @@ export default function Game() {
     const [targetWord, setTargetWord] = useState("");
     const [keyboardColors, setKeyboardColors] = useState({});
 
-
-
-      async function handleKeyDown(event) {
+    async function handleKeyDown(event) {
         if (gameOver) {
-        return;
-    }
-
-    const key = event.key.toUpperCase();
-
-    // BACKSPACE
-    if (key === "BACKSPACE") {
-
-        if (currentColumn === 0) {
             return;
         }
 
-        const newBoard = board.map(row => [...row]);
+        const key = event.key.toUpperCase();
 
-        newBoard[currentRow][currentColumn - 1] = "";
+        // BACKSPACE
+        if (key === "BACKSPACE") {
+            if (currentColumn === 0) {
+                return;
+            }
+
+            const newBoard = board.map((row) => [...row]);
+            newBoard[currentRow][currentColumn - 1] = "";
+
+            setBoard(newBoard);
+            setCurrentColumn(currentColumn - 1);
+            return;
+        }
+
+        // ENTER
+        if (key === "ENTER") {
+            setError("");
+
+            if (currentColumn < 5) {
+                setError("Word must be 5 letters long!");
+                return;
+            }
+
+            const guess = board[currentRow].join("");
+
+            const isValid = await validateGuess(guess);
+            if (!isValid) {
+                setError("Not in word list!");
+                return;
+            }
+
+            const feedback = getFeedback(guess, targetWord);
+
+            setKeyboardColors((previousColors) => {
+                const updatedColors = { ...previousColors };
+
+                const priority = {
+                    gray: 1,
+                    yellow: 2,
+                    green: 3,
+                };
+
+                guess.split("").forEach((letter, index) => {
+                    const newColor = feedback[index];
+                    const oldColor = updatedColors[letter];
+
+                    if (!oldColor || priority[newColor] > priority[oldColor]) {
+                        updatedColors[letter] = newColor;
+                    }
+                });
+
+                return updatedColors;
+            });
+
+            const newColors = colors.map((row) => [...row]);
+            newColors[currentRow] = feedback;
+
+            setColors(newColors);
+
+            if (guess === targetWord) {
+                setScore((previousScore) => previousScore + 10);
+                await fetchTargetWord();
+                resetBoard();
+                return;
+            }
+
+            if (currentRow === 5) {
+                setGameOver(true);
+                return;
+            }
+
+            setCurrentRow(currentRow + 1);
+            setCurrentColumn(0);
+            return;
+        }
+
+        // NORMAL LETTERS
+        if (!/^[A-Z]$/.test(key)) {
+            return;
+        }
+
+        if (currentColumn >= 5) {
+            return;
+        }
+
+        const newBoard = board.map((row) => [...row]);
+        newBoard[currentRow][currentColumn] = key;
 
         setBoard(newBoard);
-
-        setCurrentColumn(currentColumn - 1);
-
-        return;
+        setError("");
+        setCurrentColumn(currentColumn + 1);
     }
-
-   // ENTER
-   if (key === "ENTER") {
-    setError("");
-
-    if (currentColumn < 5) {
-    setError("Word must be 5 letters long!");
-        return;
-    }
-
-    const guess = board[currentRow].join("");
-
-    const isValid = await validateGuess(guess);
-    if (!isValid) {
-    setError("Not in word list!");
-    return;
-   }
-
-    const feedback = getFeedback(guess, targetWord);
-
-   setKeyboardColors((previousColors) => {
-    const updatedColors = { ...previousColors };
-
-    const priority = {
-        gray: 1,
-        yellow: 2,
-        green: 3,
-    };
-
-    guess.split("").forEach((letter, index) => {
-        const newColor = feedback[index];
-        const oldColor = updatedColors[letter];
-
-        if (
-            !oldColor ||
-            priority[newColor] > priority[oldColor]
-        ) {
-            updatedColors[letter] = newColor;
-        }
-    });
-
-    return updatedColors;
-    });
-
-    const newColors = colors.map(row => [...row]);
-    newColors[currentRow] = feedback;
-
-    setColors(newColors);
-
-   if (guess === targetWord) {
-    setScore(previousScore => previousScore + 10);
-    await fetchTargetWord();
-    resetBoard();
-    return;
-    }  
-
-    if (currentRow === 5) {
-        setGameOver(true);
-        return;
-    }
-
-    setCurrentRow(currentRow + 1);
-    setCurrentColumn(0);
-    return;
-}
-
-
-    // NORMAL LETTERS
-    if (!/^[A-Z]$/.test(key)) {
-        return;
-    }
-
-    if (currentColumn >= 5) {
-        return;
-    }
-
-    const newBoard = board.map(row => [...row]);
-
-    newBoard[currentRow][currentColumn] = key;
-
-    setBoard(newBoard);
-    setError("");
-    setCurrentColumn(currentColumn + 1);
-}
 
     async function fetchTargetWord() {
-    setTargetWord("");
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/word`);
-    const data = await response.json();
-    setTargetWord(data.word);
- }
-
-    useEffect(() => {
-    if (gameOver) {
-        saveGame();
+        setTargetWord("");
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/word`);
+        const data = await response.json();
+        setTargetWord(data.word);
     }
-}, [gameOver]);
-
 
     useEffect(() => {
-    fetchTargetWord();
-   }, []);
+        if (gameOver) {
+            saveGame();
+        }
+    }, [gameOver]);
 
     useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-        window.removeEventListener("keydown", handleKeyDown);
-    };
-}, [board, colors, currentColumn, currentRow]);
+        fetchTargetWord();
+    }, []);
 
+    useEffect(() => {
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [board, colors, currentColumn, currentRow]);
 
-    
-async function validateGuess(guess) {
-
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/validate`, {
-        method: "POST",
-
-        headers: {
-            "Content-Type": "application/json",
-        },
-
-        body: JSON.stringify({
-            guess: guess,
-        }),
-    });
-
-    const data = await response.json();
-    return data.valid;
-}
-
-async function saveGame() {
-    const username = localStorage.getItem("username") || "Player";
-
-    try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/games`, {
+    async function validateGuess(guess) {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/validate`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                username: username,
-                score: score,
+                guess: guess,
             }),
         });
 
-        if (!response.ok) {
-            throw new Error("Failed to save game");
-        }
-
         const data = await response.json();
-        console.log(data);
-    } catch (error) {
-        console.error("Error saving game:", error);
-    }
-}
-
-async function restartGame() {
-    resetBoard();
-    setScore(0);
-    setTimeLeft(GAME_TIME);
-    setGameOver(false);
-    setError("");
-    await fetchTargetWord();
-}
-
-
-    function resetBoard() {
-    setBoard(createEmptyBoard());
-    setColors(createEmptyColors());
-    setKeyboardColors({});
-    setCurrentRow(0);
-    setCurrentColumn(0);
-}
-
-
-    useEffect(() => {
-
-    if (gameOver) {
-        return;
+        return data.valid;
     }
 
-    const timer = setInterval(() => {
-        setTimeLeft(previousTime => {
+    async function saveGame() {
+        const username = localStorage.getItem("username") || "Player";
 
-            if (previousTime <= 1) {
-                setGameOver(true);
-                return 0;
+        try {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/games`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    username: username,
+                    score: score,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to save game");
             }
 
-            return previousTime - 1;
-        });
+            const data = await response.json();
+            console.log(data);
+        } catch (error) {
+            console.error("Error saving game:", error);
+        }
+    }
 
-    }, 1000);
+    async function restartGame() {
+        resetBoard();
+        setScore(0);
+        setTimeLeft(GAME_TIME);
+        setGameOver(false);
+        setError("");
+        await fetchTargetWord();
+    }
 
-    return () => clearInterval(timer);
+    function resetBoard() {
+        setBoard(createEmptyBoard());
+        setColors(createEmptyColors());
+        setKeyboardColors({});
+        setCurrentRow(0);
+        setCurrentColumn(0);
+    }
 
- }, [gameOver]);
+    useEffect(() => {
+        if (gameOver) {
+            return;
+        }
 
+        const timer = setInterval(() => {
+            setTimeLeft((previousTime) => {
+                if (previousTime <= 1) {
+                    setGameOver(true);
+                    return 0;
+                }
 
-const minutes = Math.floor(timeLeft / 60);
-const seconds = timeLeft % 60;
-const formattedTime =
-    `${minutes}:${seconds.toString().padStart(2, "0")}`;
+                return previousTime - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [gameOver]);
+
+    const minutes = Math.floor(timeLeft / 60);
+    const seconds = timeLeft % 60;
+    const formattedTime = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+    const isLowTime = timeLeft <= 30 && !gameOver;
 
     if (!targetWord) {
+        return (
+            <main className="flex min-h-dvh items-center justify-center bg-paper px-4 text-ink">
+                <div className="rounded-xl border-[1.5px] border-ink/80 bg-ivory px-6 py-4 shadow-[0_3px_0_rgba(35,33,30,0.12)]">
+                    <p className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-ink">
+                        Loading game...
+                    </p>
+                </div>
+            </main>
+        );
+    }
+
     return (
-        <div className="min-h-screen flex items-center justify-center">
-            <h2 className="text-2xl font-semibold">
-                Loading game...
-            </h2>
-        </div>
+        <main className="min-h-dvh bg-paper px-2.5 py-2.5 text-ink sm:px-6 sm:py-5">
+            <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] max-w-md flex-col items-center justify-between gap-2 sm:min-h-[calc(100dvh-2.5rem)] sm:gap-4">
+                {/* Compact Header */}
+                <header className="flex w-full items-center justify-between border-b border-line pb-2 sm:pb-3">
+                    <Link
+                        to="/"
+                        className="rounded-md border border-ink/25 border-b-2 bg-ivory px-2.5 py-1.5 font-mono text-xs font-bold text-ink transition hover:bg-line/60 active:translate-y-[1px]"
+                    >
+                        ← Home
+                    </Link>
+
+                    <h1 className="font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+                        Word Sprint
+                    </h1>
+
+                    <span className="max-w-[90px] truncate font-mono text-xs font-medium text-muted sm:max-w-[120px]">
+                        {username}
+                    </span>
+                </header>
+
+                {/* Arcade HUD: Timer & Score */}
+                <section
+                    aria-label="Game status"
+                    className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
+                >
+                    <div
+                        className={`flex items-center justify-between rounded-lg border-[1.5px] px-3 py-2 shadow-[0_2px_0_rgba(35,33,30,0.1)] transition-colors sm:px-4 sm:py-2.5 ${
+                            isLowTime
+                                ? "border-red-700 bg-red-50 text-red-800"
+                                : "border-ink/80 bg-ivory text-ink"
+                        }`}
+                    >
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
+                            Time
+                        </span>
+                        <span className="font-mono text-xl font-bold tabular-nums sm:text-2xl">
+                            {formattedTime}
+                        </span>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border-[1.5px] border-ink/80 bg-ivory px-3 py-2 text-ink shadow-[0_2px_0_rgba(35,33,30,0.1)] sm:px-4 sm:py-2.5">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
+                            Score
+                        </span>
+                        <span className="font-mono text-xl font-bold tabular-nums text-forest sm:text-2xl">
+                            {score}
+                        </span>
+                    </div>
+                </section>
+
+                {/* Main Play Area or Game Over */}
+                {gameOver ? (
+                    <section className="my-auto w-full overflow-hidden rounded-xl border-[1.5px] border-ink/80 bg-ivory shadow-[0_3px_0_rgba(35,33,30,0.12)]">
+                        <div className="h-1.5 w-full bg-mustard" />
+
+                        <div className="p-6 text-center sm:p-8">
+                            <span className="inline-flex items-center gap-2 rounded-md border border-ink/20 bg-paper px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.16em] text-ink">
+                                <span className="h-2 w-2 rounded-full bg-mustard" />
+                                Round Complete
+                            </span>
+
+                            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+                                Game Over!
+                            </h2>
+
+                            <div className="mt-5 rounded-lg border border-ink/20 bg-paper px-4 py-4">
+                                <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-muted">
+                                    Final Score
+                                </p>
+                                <p className="mt-1 font-mono text-5xl font-bold tabular-nums text-forest">
+                                    {score}
+                                </p>
+                            </div>
+
+                            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
+                                <button
+                                    onClick={restartGame}
+                                    className="flex-1 cursor-pointer rounded-lg border border-forest-edge border-b-4 bg-forest px-5 py-3 font-display text-base font-bold tracking-wide text-ivory shadow-[0_2px_0_rgba(35,33,30,0.12)] transition hover:bg-forest-hover active:translate-y-[2px] active:border-b-2"
+                                >
+                                    Play Again
+                                </button>
+
+                                <Link
+                                    to="/leaderboard"
+                                    className="flex-1 rounded-lg border border-ink/25 border-b-2 bg-paper px-5 py-3 text-center text-sm font-semibold text-ink transition hover:bg-line/60 active:translate-y-[1px]"
+                                >
+                                    Leaderboard
+                                </Link>
+                            </div>
+                        </div>
+                    </section>
+                ) : (
+                    <div className="flex w-full flex-1 flex-col items-center justify-evenly gap-1.5 sm:gap-3">
+                        <div className="flex h-6 items-center justify-center">
+                            {error && (
+                                <p className="rounded-md border border-red-700/40 bg-red-50 px-3 py-0.5 font-mono text-xs font-bold text-red-700">
+                                    {error}
+                                </p>
+                            )}
+                        </div>
+
+                        <GameBoard board={board} colors={colors} />
+
+                        <Keyboard
+                            onKeyPress={(key) => handleKeyDown({ key })}
+                            keyboardColors={keyboardColors}
+                        />
+                    </div>
+                )}
+            </div>
+        </main>
     );
- }
-
-    return (
-    <div className="min-h-screen bg-slate-50 px-3 py-4 sm:px-6 sm:py-8 flex flex-col items-center gap-4 sm:gap-6 relative"> 
-    <Link
-    to="/"
-    className="static self-start rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 sm:absolute sm:left-6 sm:top-6"
-    >
-    ← Home
-    </Link>
-
-        <div className="text-center">
-    <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
-        Word Sprint
-    </h1>
-
-    <p className="mt-1 text-sm text-gray-500 sm:mt-2 sm:text-base">
-        Solve as many words as you can before time runs out.
-    </p>
-</div>
-
- <div className="flex gap-3 sm:gap-6">
-
-    <div className="w-32 rounded-xl border border-gray-200 bg-white shadow-sm p-3 text-center sm:w-36 sm:p-4">
-        <p className="text-xs uppercase tracking-wide text-gray-500">
-            Time
-        </p>
-
-        <p className="mt-1 text-2xl font-bold sm:text-3xl">
-            {formattedTime}
-        </p>
-    </div>
-
-    <div className="w-32 rounded-xl border border-gray-200 bg-white shadow-sm p-3 text-center sm:w-36 sm:p-4">
-        <p className="text-xs uppercase tracking-wide text-gray-500">
-            Score
-        </p>
-
-        <p className="mt-1 text-2xl font-bold sm:text-3xl">
-            {score}
-        </p>
-    </div>
-
- </div>
-
-{!gameOver && error && (
-    <p className="text-red-500 font-medium">
-        {error}
-    </p>
-)}
-
-{
-    gameOver ? (
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-
-    <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
-        Round Complete
-    </p>
-
-    <h2 className="mt-2 text-3xl font-bold text-gray-900">
-        Game Over!
-    </h2>
-
-    <p className="mt-4 text-gray-500">
-        You scored
-    </p>
-
-    <p className="mt-1 text-5xl font-extrabold text-gray-900">
-        {score}
-    </p>
-
-    <div className="mt-8 flex justify-center gap-3">
-
-        <button
-            onClick={restartGame}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white transition hover:bg-blue-700"
-        >
-            Play Again
-        </button>
-
-        <a
-            href="/leaderboard"
-            className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50"
-        >
-            Leaderboard
-        </a>
-
-    </div>
-
-</div>
-    ) : (
-    <>
-        <GameBoard board={board} colors={colors} />
-
-        <Keyboard
-            onKeyPress={(key) => handleKeyDown({ key })}
-            keyboardColors={keyboardColors}
-        />
-    </>
-)}
-    </div>
-);
 }
