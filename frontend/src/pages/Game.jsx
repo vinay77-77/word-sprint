@@ -251,7 +251,7 @@ export default function Game() {
 
     return (
         <main className="min-h-dvh bg-paper px-2.5 py-2.5 text-ink sm:px-6 sm:py-5">
-            <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] max-w-md flex-col items-center justify-between gap-2 sm:min-h-[calc(100dvh-2.5rem)] sm:gap-4">
+            <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] max-w-md flex-col items-center sm:min-h-[calc(100dvh-2.5rem)]">
                 {/* Compact Header */}
                 <header className="flex w-full items-center justify-between border-b border-line pb-2 sm:pb-3">
                     <Link
@@ -270,95 +270,100 @@ export default function Game() {
                     </span>
                 </header>
 
-                {/* Arcade HUD: Timer & Score */}
-                <section
-                    aria-label="Game status"
-                    className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
-                >
-                    <div
-                        className={`flex items-center justify-between rounded-lg border-[1.5px] px-3 py-2 shadow-[0_2px_0_rgba(35,33,30,0.1)] transition-colors sm:px-4 sm:py-2.5 ${
-                            isLowTime
-                                ? "border-red-700 bg-red-50 text-red-800"
-                                : "border-ink/80 bg-ivory text-ink"
-                        }`}
+                {/* Flexible Main Content Wrapper */}
+                <div className="flex w-full flex-1 flex-col items-center justify-center gap-3 py-2 sm:gap-4">
+                    {/* Arcade HUD: Timer & Score */}
+                    <section
+                        aria-label="Game status"
+                        className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
                     >
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
-                            Time
-                        </span>
-                        <span className="font-mono text-xl font-bold tabular-nums sm:text-2xl">
-                            {formattedTime}
-                        </span>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg border-[1.5px] border-ink/80 bg-ivory px-3 py-2 text-ink shadow-[0_2px_0_rgba(35,33,30,0.1)] sm:px-4 sm:py-2.5">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
-                            Score
-                        </span>
-                        <span className="font-mono text-xl font-bold tabular-nums text-forest sm:text-2xl">
-                            {score}
-                        </span>
-                    </div>
-                </section>
-
-                {/* Main Play Area or Game Over */}
-                {gameOver ? (
-                    <section className="my-auto w-full overflow-hidden rounded-xl border-[1.5px] border-ink/80 bg-ivory shadow-[0_3px_0_rgba(35,33,30,0.12)]">
-                        <div className="h-1.5 w-full bg-mustard" />
-
-                        <div className="p-6 text-center sm:p-8">
-                            <span className="inline-flex items-center gap-2 rounded-md border border-ink/20 bg-paper px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.16em] text-ink">
-                                <span className="h-2 w-2 rounded-full bg-mustard" />
-                                Round Complete
+                        <div
+                            className={`flex items-center justify-between rounded-lg border-[1.5px] px-3 py-2 shadow-[0_2px_0_rgba(35,33,30,0.1)] transition-colors sm:px-4 sm:py-2.5 ${
+                                isLowTime
+                                    ? "border-red-700 bg-red-50 text-red-800"
+                                    : "border-ink/80 bg-ivory text-ink"
+                            }`}
+                        >
+                            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
+                                Time
                             </span>
+                            <span className="font-mono text-xl font-bold tabular-nums sm:text-2xl">
+                                {formattedTime}
+                            </span>
+                        </div>
 
-                            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-                                Game Over!
-                            </h2>
-
-                            <div className="mt-5 rounded-lg border border-ink/20 bg-paper px-4 py-4">
-                                <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-muted">
-                                    Final Score
-                                </p>
-                                <p className="mt-1 font-mono text-5xl font-bold tabular-nums text-forest">
-                                    {score}
-                                </p>
-                            </div>
-
-                            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
-                                <button
-                                    onClick={restartGame}
-                                    className="flex-1 cursor-pointer rounded-lg border border-forest-edge border-b-4 bg-forest px-5 py-3 font-display text-base font-bold tracking-wide text-ivory shadow-[0_2px_0_rgba(35,33,30,0.12)] transition hover:bg-forest-hover active:translate-y-[2px] active:border-b-2"
-                                >
-                                    Play Again
-                                </button>
-
-                                <Link
-                                    to="/leaderboard"
-                                    className="flex-1 rounded-lg border border-ink/25 border-b-2 bg-paper px-5 py-3 text-center text-sm font-semibold text-ink transition hover:bg-line/60 active:translate-y-[1px]"
-                                >
-                                    Leaderboard
-                                </Link>
-                            </div>
+                        <div className="flex items-center justify-between rounded-lg border-[1.5px] border-ink/80 bg-ivory px-3 py-2 text-ink shadow-[0_2px_0_rgba(35,33,30,0.1)] sm:px-4 sm:py-2.5">
+                            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
+                                Score
+                            </span>
+                            <span className="font-mono text-xl font-bold tabular-nums text-forest sm:text-2xl">
+                                {score}
+                            </span>
                         </div>
                     </section>
-                ) : (
-                    <div className="flex w-full flex-1 flex-col items-center justify-evenly gap-1.5 sm:gap-3">
-                        <div className="flex h-6 items-center justify-center">
-                            {error && (
-                                <p className="rounded-md border border-red-700/40 bg-red-50 px-3 py-0.5 font-mono text-xs font-bold text-red-700">
-                                    {error}
-                                </p>
-                            )}
+
+                    {/* Main Play Area or Game Over */}
+                    {gameOver ? (
+                        <section className="w-full overflow-hidden rounded-xl border-[1.5px] border-ink/80 bg-ivory shadow-[0_3px_0_rgba(35,33,30,0.12)]">
+                            <div className="h-1.5 w-full bg-mustard" />
+
+                            <div className="p-6 text-center sm:p-8">
+                                <span className="inline-flex items-center gap-2 rounded-md border border-ink/20 bg-paper px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.16em] text-ink">
+                                    <span className="h-2 w-2 rounded-full bg-mustard" />
+                                    Round Complete
+                                </span>
+
+                                <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+                                    Game Over!
+                                </h2>
+
+                                <div className="mt-5 rounded-lg border border-ink/20 bg-paper px-4 py-4">
+                                    <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-muted">
+                                        Final Score
+                                    </p>
+                                    <p className="mt-1 font-mono text-5xl font-bold tabular-nums text-forest">
+                                        {score}
+                                    </p>
+                                </div>
+
+                                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
+                                    <button
+                                        onClick={restartGame}
+                                        className="flex-1 cursor-pointer rounded-lg border border-forest-edge border-b-4 bg-forest px-5 py-3 font-display text-base font-bold tracking-wide text-ivory shadow-[0_2px_0_rgba(35,33,30,0.12)] transition hover:bg-forest-hover active:translate-y-[2px] active:border-b-2"
+                                    >
+                                        Play Again
+                                    </button>
+
+                                    <Link
+                                        to="/leaderboard"
+                                        className="flex-1 rounded-lg border border-ink/25 border-b-2 bg-paper px-5 py-3 text-center text-sm font-semibold text-ink transition hover:bg-line/60 active:translate-y-[1px]"
+                                    >
+                                        Leaderboard
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+                    ) : (
+                        <div className="flex w-full flex-col items-center gap-2 sm:gap-3">
+                            <div className="flex h-5 items-center justify-center">
+                                {error && (
+                                    <p className="rounded-md border border-red-700/40 bg-red-50 px-3 py-0.5 font-mono text-xs font-bold text-red-700">
+                                        {error}
+                                    </p>
+                                )}
+                            </div>
+
+                            <GameBoard board={board} colors={colors} />
+
+                            <div className="mt-1 flex w-full justify-center sm:mt-2">
+                                <Keyboard
+                                    onKeyPress={(key) => handleKeyDown({ key })}
+                                    keyboardColors={keyboardColors}
+                                />
+                            </div>
                         </div>
-
-                        <GameBoard board={board} colors={colors} />
-
-                        <Keyboard
-                            onKeyPress={(key) => handleKeyDown({ key })}
-                            keyboardColors={keyboardColors}
-                        />
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
         </main>
     );
