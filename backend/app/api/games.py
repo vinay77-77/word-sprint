@@ -4,12 +4,14 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.player import Player
 from app.models.game import Game
+
+import random
+from app.words import WORDS
 
 router = APIRouter()
 
@@ -33,25 +35,11 @@ class FinishGameRequest(BaseModel):
     session_id: str
 
 
-def get_random_answer(db: Session):
-    target = db.execute(
-        text("""
-            SELECT word
-            FROM words
-            WHERE is_answer = TRUE
-            ORDER BY RANDOM()
-            LIMIT 1
-        """)
-    ).scalar()
+VALID_WORDS = {word.strip().lower() for word in WORDS}
 
-    if target is None:
-        raise HTTPException(
-            status_code=500,
-            detail="No answer words available"
-        )
 
-    return target
-
+def get_random_answer():
+    return random.choice(WORDS).strip().lower()
 
 def get_time_left(game):
     remaining = (
@@ -62,10 +50,7 @@ def get_time_left(game):
 
 
 @router.post("/game/start")
-def start_game(
-    request: StartGameRequest,
-    db: Session = Depends(get_db)
-):
+def start_game(request: StartGameRequest):
     username = request.username.strip()
 
     if not username:
@@ -80,7 +65,7 @@ def start_game(
     active_games[session_id] = {
         "username": username,
         "score": 0,
-        "target": get_random_answer(db),
+        "target": get_random_answer(),
         "attempts": 0,
         "started_at": now,
         "ends_at": now + timedelta(seconds=GAME_DURATION),
@@ -97,10 +82,7 @@ def start_game(
 
 
 @router.post("/game/guess")
-def submit_guess(
-    request: GuessRequest,
-    db: Session = Depends(get_db)
-):
+def submit_guess(request: GuessRequest):
     game = active_games.get(request.session_id)
 
     if game is None:
@@ -124,16 +106,7 @@ def submit_guess(
             detail="Guess must be a 5-letter word"
         )
 
-    valid = db.execute(
-        text("""
-            SELECT EXISTS (
-                SELECT 1
-                FROM words
-                WHERE word = :guess
-            )
-        """),
-        {"guess": guess}
-    ).scalar()
+    valid = guess in VALID_WORDS
 
     if not valid:
         return {"valid": False}
@@ -163,7 +136,7 @@ def submit_guess(
     if correct:
         game["score"] += POINTS_PER_WORD
         game["attempts"] = 0
-        game["target"] = get_random_answer(db)
+        game["target"] = get_random_answer()
     else:
         game["attempts"] += 1
 
