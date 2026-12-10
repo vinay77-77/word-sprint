@@ -2,7 +2,7 @@ import GameBoard from "../components/GameBoard";
 import Keyboard from "../components/Keyboard";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { getFeedback } from "../feedback";
+
 
 function createEmptyBoard() {
     return Array(6)
@@ -28,7 +28,7 @@ export default function Game() {
     const [gameOver, setGameOver] = useState(false);
     const [error, setError] = useState("");
     const username = localStorage.getItem("username") || "Player";
-    const [targetWord, setTargetWord] = useState("");
+    const [roundId, setRoundId] = useState("");
     const [keyboardColors, setKeyboardColors] = useState({});
 
     async function handleKeyDown(event) {
@@ -63,13 +63,33 @@ export default function Game() {
 
             const guess = board[currentRow].join("");
 
-            const isValid = await validateGuess(guess);
-            if (!isValid) {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/feedback`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    round_id: roundId,
+                    guess: guess
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                setError(data.detail || "Something went wrong");
+                return;
+            }
+
+            if (!data.valid) {
                 setError("Not in word list!");
                 return;
             }
 
-            const feedback = getFeedback(guess, targetWord);
+            setError("");
+
+            const feedback = data.feedback;
+
 
             setKeyboardColors((previousColors) => {
                 const updatedColors = { ...previousColors };
@@ -97,20 +117,17 @@ export default function Game() {
 
             setColors(newColors);
 
-            if (guess === targetWord) {
-                setScore((previousScore) => previousScore + 10);
-                await fetchTargetWord();
+
+            if (data.correct) {
+                setScore(prev => prev + 10);
                 resetBoard();
-                return;
-            }
-
-            if (currentRow === 5) {
+                await fetchRound();
+            } else if (currentRow === 5) {
                 setGameOver(true);
-                return;
+            } else {
+                setCurrentRow(prev => prev + 1);
+                setCurrentColumn(0);
             }
-
-            setCurrentRow(currentRow + 1);
-            setCurrentColumn(0);
             return;
         }
 
@@ -131,11 +148,13 @@ export default function Game() {
         setCurrentColumn(currentColumn + 1);
     }
 
-    async function fetchTargetWord() {
-        setTargetWord("");
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/word`);
+    async function fetchRound() {
+        setRoundId("");
+
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/round`);
         const data = await response.json();
-        setTargetWord(data.word);
+
+        setRoundId(data.round_id);
     }
 
     useEffect(() => {
@@ -145,7 +164,7 @@ export default function Game() {
     }, [gameOver]);
 
     useEffect(() => {
-        fetchTargetWord();
+        fetchRound();
     }, []);
 
     useEffect(() => {
@@ -155,20 +174,6 @@ export default function Game() {
         };
     }, [board, colors, currentColumn, currentRow]);
 
-    async function validateGuess(guess) {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/validate`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                guess: guess,
-            }),
-        });
-
-        const data = await response.json();
-        return data.valid;
-    }
 
     async function saveGame() {
         const username = localStorage.getItem("username") || "Player";
@@ -202,7 +207,7 @@ export default function Game() {
         setTimeLeft(GAME_TIME);
         setGameOver(false);
         setError("");
-        await fetchTargetWord();
+        await fetchRound();
     }
 
     function resetBoard() {
@@ -237,7 +242,7 @@ export default function Game() {
     const formattedTime = `${minutes}:${seconds.toString().padStart(2, "0")}`;
     const isLowTime = timeLeft <= 30 && !gameOver;
 
-    if (!targetWord) {
+    if (!roundId) {
         return (
             <main className="flex min-h-dvh items-center justify-center bg-paper px-4 text-ink">
                 <div className="rounded-xl border-[1.5px] border-ink/80 bg-ivory px-6 py-4 shadow-[0_3px_0_rgba(35,33,30,0.12)]">
