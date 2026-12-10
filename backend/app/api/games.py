@@ -1,3 +1,4 @@
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -8,42 +9,34 @@ from app.models.game import Game
 
 router = APIRouter()
 
+
 @router.post("/games")
 def save_game(
     game: GameCreate,
     db: Session = Depends(get_db)
 ):
     player = (
-    db.query(Player)
-      .filter(Player.username == game.username)
-      .first()
-)
-    if player is None:
+        db.query(Player)
+        .filter(Player.username == game.username)
+        .first()
+    )
 
-        player = Player(
-                username=game.username
-            )
+    if player is None:
+        player = Player(username=game.username)
         db.add(player)
         db.commit()
-
         db.refresh(player)
 
     new_game = Game(
-    player_id=player.id,
-    score=game.score
-)
+        player_id=player.id,
+        score=game.score
+    )
 
     db.add(new_game)
     db.commit()
-
-    new_game = Game(
-    player_id=player.id,
-    score=game.score
-)
-
-    db.add(new_game)
-    db.commit()
+    db.refresh(new_game)
 
     return {
-    "message": "Game saved successfully!"
-}
+        "message": "Game saved successfully!",
+        "game_id": new_game.id
+    }
