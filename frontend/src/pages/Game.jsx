@@ -1,8 +1,8 @@
+
 import GameBoard from "../components/GameBoard";
 import Keyboard from "../components/Keyboard";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
-
 
 function createEmptyBoard() {
     return Array(6)
@@ -18,21 +18,95 @@ function createEmptyColors() {
 
 export default function Game() {
     const GAME_TIME = 180;
+    const API_URL = import.meta.env.VITE_API_URL;
 
     const [board, setBoard] = useState(createEmptyBoard());
     const [colors, setColors] = useState(createEmptyColors());
     const [currentColumn, setCurrentColumn] = useState(0);
     const [currentRow, setCurrentRow] = useState(0);
     const [score, setScore] = useState(0);
-    const [timeLeft, setTimeLeft] = useState(180);
+    const [timeLeft, setTimeLeft] = useState(GAME_TIME);
     const [gameOver, setGameOver] = useState(false);
     const [error, setError] = useState("");
-    const username = localStorage.getItem("username") || "Player";
-    const [roundId, setRoundId] = useState("");
+    const [sessionId, setSessionId] = useState("");
     const [keyboardColors, setKeyboardColors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const username = localStorage.getItem("username") || "Player";
+
+    // Start a new game session
+    async function startGame() {
+        setSessionId("");
+        setError("");
+
+        try {
+            const response = await fetch(`${API_URL}/game/start`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    username: username,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not start game");
+            }
+
+            setSessionId(data.session_id);
+            setScore(data.score);
+            setTimeLeft(data.time_left);
+        } catch (error) {
+            console.error("Error starting game:", error);
+            setError(error.message || "Could not connect to the server");
+        }
+    }
+
+    // Submit the final score to the backend
+    async function finishGame() {
+        try {
+            const response = await fetch(`${API_URL}/game/finish`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    session_id: sessionId,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Failed to save game");
+            }
+
+            // Use the score returned by the backend
+            setScore(data.score);
+            console.log("Game saved:", data);
+        } catch (error) {
+            console.error("Error saving game:", error);
+        }
+    }
+
+    // Start game when the component loads
+    useEffect(() => {
+        startGame();
+    }, []);
+
+    // Save game when it ends
+    useEffect(() => {
+        if (gameOver && sessionId) {
+            finishGame();
+        }
+    }, [gameOver, sessionId]);
+
+    // Handle physical keyboard input
     async function handleKeyDown(event) {
-        if (gameOver) {
+        if (gameOver || isSubmitting || !sessionId) {
             return;
         }
 
@@ -63,71 +137,95 @@ export default function Game() {
 
             const guess = board[currentRow].join("");
 
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/feedback`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    round_id: roundId,
-                    guess: guess
-                })
-            });
+            setIsSubmitting(true);
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                setError(data.detail || "Something went wrong");
-                return;
-            }
-
-            if (!data.valid) {
-                setError("Not in word list!");
-                return;
-            }
-
-            setError("");
-
-            const feedback = data.feedback;
-
-
-            setKeyboardColors((previousColors) => {
-                const updatedColors = { ...previousColors };
-
-                const priority = {
-                    gray: 1,
-                    yellow: 2,
-                    green: 3,
-                };
-
-                guess.split("").forEach((letter, index) => {
-                    const newColor = feedback[index];
-                    const oldColor = updatedColors[letter];
-
-                    if (!oldColor || priority[newColor] > priority[oldColor]) {
-                        updatedColors[letter] = newColor;
-                    }
+            try {
+                const response = await fetch(`${API_URL}/game/guess`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        guess: guess,
+                    }),
                 });
 
-                return updatedColors;
-            });
+                const data = await response.json();
 
-            const newColors = colors.map((row) => [...row]);
-            newColors[currentRow] = feedback;
+                // Backend says the game has already ended
+                if (response.status === 410) {
+                    setTimeLeft(0);
+                    setGameOver(true);
+                    return;
+                }
 
-            setColors(newColors);
+                if (!response.ok) {
+                    setError(data.detail || "Something went wrong");
+                    return;
+                }
 
+                if (!data.valid) {
+                    setError("Not in word list!");
+                    return;
+                }
 
-            if (data.correct) {
-                setScore(prev => prev + 10);
-                resetBoard();
-                await fetchRound();
-            } else if (currentRow === 5) {
-                setGameOver(true);
-            } else {
-                setCurrentRow(prev => prev + 1);
-                setCurrentColumn(0);
+                const feedback = data.feedback;
+
+                // Update keyboard colors
+                setKeyboardColors((previousColors) => {
+                    const updatedColors = { ...previousColors };
+
+                    const priority = {
+                        gray: 1,
+                        yellow: 2,
+                        green: 3,
+                    };
+
+                    guess.split("").forEach((letter, index) => {
+                        const newColor = feedback[index];
+                        const oldColor = updatedColors[letter];
+
+                        if (
+                            !oldColor ||
+                            priority[newColor] > priority[oldColor]
+                        ) {
+                            updatedColors[letter] = newColor;
+                        }
+                    });
+
+                    return updatedColors;
+                });
+
+                // Update board colors
+                const newColors = colors.map((row) => [...row]);
+                newColors[currentRow] = feedback;
+                setColors(newColors);
+
+                // Update score from the backend
+                setScore(data.score);
+
+                // Update displayed time from the backend
+                setTimeLeft(data.time_left);
+
+                if (data.correct) {
+                    // Backend has already selected the next word
+                    resetBoard();
+                } else if (data.game_over) {
+                    // Six incorrect attempts
+                    setGameOver(true);
+                } else {
+                    // Move to the next row
+                    setCurrentRow((previousRow) => previousRow + 1);
+                    setCurrentColumn(0);
+                }
+            } catch (error) {
+                console.error("Error submitting guess:", error);
+                setError("Could not connect to the server");
+            } finally {
+                setIsSubmitting(false);
             }
+
             return;
         }
 
@@ -148,68 +246,35 @@ export default function Game() {
         setCurrentColumn(currentColumn + 1);
     }
 
-    async function fetchRound() {
-        setRoundId("");
-
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/round`);
-        const data = await response.json();
-
-        setRoundId(data.round_id);
-    }
-
-    useEffect(() => {
-        if (gameOver) {
-            saveGame();
-        }
-    }, [gameOver]);
-
-    useEffect(() => {
-        fetchRound();
-    }, []);
-
+    // Register keyboard listener
     useEffect(() => {
         window.addEventListener("keydown", handleKeyDown);
+
         return () => {
             window.removeEventListener("keydown", handleKeyDown);
         };
-    }, [board, colors, currentColumn, currentRow]);
+    }, [
+        board,
+        colors,
+        currentColumn,
+        currentRow,
+        gameOver,
+        sessionId,
+        isSubmitting,
+    ]);
 
-
-    async function saveGame() {
-        const username = localStorage.getItem("username") || "Player";
-
-        try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/games`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    username: username,
-                    score: score,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to save game");
-            }
-
-            const data = await response.json();
-            console.log(data);
-        } catch (error) {
-            console.error("Error saving game:", error);
-        }
-    }
-
+    // Restart the game with a new backend session
     async function restartGame() {
         resetBoard();
         setScore(0);
         setTimeLeft(GAME_TIME);
         setGameOver(false);
         setError("");
-        await fetchRound();
+
+        await startGame();
     }
 
+    // Reset the board for the next word
     function resetBoard() {
         setBoard(createEmptyBoard());
         setColors(createEmptyColors());
@@ -218,8 +283,9 @@ export default function Game() {
         setCurrentColumn(0);
     }
 
+    // Countdown timer (display only)
     useEffect(() => {
-        if (gameOver) {
+        if (gameOver || !sessionId) {
             return;
         }
 
@@ -235,20 +301,30 @@ export default function Game() {
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [gameOver]);
+    }, [gameOver, sessionId]);
 
     const minutes = Math.floor(timeLeft / 60);
     const seconds = timeLeft % 60;
     const formattedTime = `${minutes}:${seconds.toString().padStart(2, "0")}`;
     const isLowTime = timeLeft <= 30 && !gameOver;
 
-    if (!roundId) {
+    // Loading screen
+    if (!sessionId) {
         return (
             <main className="flex min-h-dvh items-center justify-center bg-paper px-4 text-ink">
-                <div className="rounded-xl border-[1.5px] border-ink/80 bg-ivory px-6 py-4 shadow-[0_3px_0_rgba(35,33,30,0.12)]">
+                <div className="rounded-xl border-[1.5px] border-ink/80 bg-ivory px-6 py-4 text-center shadow-[0_3px_0_rgba(35,33,30,0.12)]">
                     <p className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-ink">
-                        Loading game...
+                        {error || "Loading game..."}
                     </p>
+
+                    {error && (
+                        <button
+                            onClick={startGame}
+                            className="mt-4 rounded-lg bg-forest px-4 py-2 font-semibold text-ivory"
+                        >
+                            Try Again
+                        </button>
+                    )}
                 </div>
             </main>
         );
@@ -257,6 +333,7 @@ export default function Game() {
     return (
         <main className="min-h-dvh bg-paper px-2.5 py-2.5 text-ink sm:px-6 sm:py-5">
             <div className="mx-auto flex min-h-[calc(100dvh-1.25rem)] max-w-md flex-col items-center sm:min-h-[calc(100dvh-2.5rem)]">
+
                 {/* Compact Header */}
                 <header className="flex w-full items-center justify-between border-b border-line pb-2 sm:pb-3">
                     <Link
@@ -275,9 +352,10 @@ export default function Game() {
                     </span>
                 </header>
 
-                {/* Flexible Main Content Wrapper */}
+                {/* Main Content */}
                 <div className="flex w-full flex-1 flex-col items-center justify-center gap-3 py-2 sm:gap-4">
-                    {/* Arcade HUD: Timer & Score */}
+
+                    {/* Timer and Score */}
                     <section
                         aria-label="Game status"
                         className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
@@ -292,6 +370,7 @@ export default function Game() {
                             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
                                 Time
                             </span>
+
                             <span className="font-mono text-xl font-bold tabular-nums sm:text-2xl">
                                 {formattedTime}
                             </span>
@@ -301,13 +380,14 @@ export default function Game() {
                             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
                                 Score
                             </span>
+
                             <span className="font-mono text-xl font-bold tabular-nums text-forest sm:text-2xl">
                                 {score}
                             </span>
                         </div>
                     </section>
 
-                    {/* Main Play Area or Game Over */}
+                    {/* Game Area or Game Over */}
                     {gameOver ? (
                         <section className="w-full overflow-hidden rounded-xl border-[1.5px] border-ink/80 bg-ivory shadow-[0_3px_0_rgba(35,33,30,0.12)]">
                             <div className="h-1.5 w-full bg-mustard" />
@@ -326,6 +406,7 @@ export default function Game() {
                                     <p className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-muted">
                                         Final Score
                                     </p>
+
                                     <p className="mt-1 font-mono text-5xl font-bold tabular-nums text-forest">
                                         {score}
                                     </p>
