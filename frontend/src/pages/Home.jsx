@@ -29,7 +29,7 @@ export default function Home() {
                     </h1>
 
                     <p className="mt-3 max-w-sm text-sm leading-6 text-muted sm:text-base">
-                        Solve as many 5-letter words as possible in 3 minutes.
+                        Solve as many 5-letter words as possible in 5 minutes.
                     </p>
                 </div>
 
