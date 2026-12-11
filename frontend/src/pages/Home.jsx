@@ -21,7 +21,7 @@ export default function Home() {
                 <div className="mb-8 flex flex-col items-center text-center">
                     <span className="mb-5 inline-flex items-center gap-2 rounded-md border border-ink/25 bg-ivory px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-[0_2px_0_rgba(35,33,30,0.08)]">
                         <span className="h-2 w-2 rounded-full bg-mustard" />
-                        3-Minute Word Arcade
+                        5-Minute Word Arcade
                     </span>
 
                     <h1 className="font-display text-5xl font-extrabold tracking-tight text-ink sm:text-6xl">
