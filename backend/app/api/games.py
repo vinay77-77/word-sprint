@@ -11,7 +11,7 @@ from app.models.player import Player
 from app.models.game import Game
 
 import random
-from app.words import WORDS
+from app.words import ANSWER_WORDS, VALID_WORDS
 
 router = APIRouter()
 
@@ -35,11 +35,11 @@ class FinishGameRequest(BaseModel):
     session_id: str
 
 
-VALID_WORDS = {word.strip().lower() for word in WORDS}
-
-
 def get_random_answer():
-    return random.choice(WORDS).strip().lower()
+    return random.choice(ANSWER_WORDS)
+
+
+
 
 def get_time_left(game):
     remaining = (
