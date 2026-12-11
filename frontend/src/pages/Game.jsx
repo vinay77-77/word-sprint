@@ -5,19 +5,19 @@ import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 
 function createEmptyBoard() {
-    return Array(6)
+    return Array(10)
         .fill(null)
         .map(() => Array(5).fill(""));
 }
 
 function createEmptyColors() {
-    return Array(6)
+    return Array(10)
         .fill(null)
         .map(() => Array(5).fill(""));
 }
 
 export default function Game() {
-    const GAME_TIME = 180;
+    const GAME_TIME = 300;
     const API_URL = import.meta.env.VITE_API_URL;
 
     const [board, setBoard] = useState(createEmptyBoard());
@@ -212,7 +212,7 @@ export default function Game() {
                     // Backend has already selected the next word
                     resetBoard();
                 } else if (data.game_over) {
-                    // Six incorrect attempts
+                    //  Ten incorrect attempts
                     setGameOver(true);
                 } else {
                     // Move to the next row

@@ -15,7 +15,7 @@ from app.words import ANSWER_WORDS, VALID_WORDS
 
 router = APIRouter()
 
-GAME_DURATION = 180
+GAME_DURATION = 300
 POINTS_PER_WORD = 10
 
 # Active game sessions, stored in backend memory
@@ -140,7 +140,7 @@ def submit_guess(request: GuessRequest):
     else:
         game["attempts"] += 1
 
-    game_over = not correct and game["attempts"] >= 6
+    game_over = not correct and game["attempts"] >= 10
 
     if game_over:
         game["finished"] = True
