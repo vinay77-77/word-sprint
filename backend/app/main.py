@@ -35,7 +35,6 @@ def startup():
 # CORS configuration
 FRONTEND_URL = os.getenv(
     "FRONTEND_URL",
-    "http://localhost:5173"
     "https://word-sprint-two.vercel.app"
 )
 
